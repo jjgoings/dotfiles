@@ -144,6 +144,31 @@ if command -v starship >/dev/null 2>&1; then
     source "$_starship_cache"
 fi
 
+# Terminal title (generic; ActivityWatch consumes it on this machine) --------
+# starship doesn't set the window title, so panes default to the running
+# command. Set a useful title each prompt (git-repo / working dir) and on each
+# command (cmd | dir). zellij forwards "<session> | <title>" to the host
+# terminal. Cheap + portable: git runs only when the directory changes (cached
+# on $PWD), is skipped entirely when git is absent, and physical paths are
+# matched so symlinked/automounted homes don't garble the label.
+_aw_set_title() { printf '\033]0;%s\007' "$1" }
+_aw_title_precmd() {
+    if [[ "$PWD" != "$_aw_title_pwd" ]]; then
+        _aw_title_pwd="$PWD"
+        local phys="${PWD:A}" top
+        if (( $+commands[git] )) && top=$(command git -C "$phys" rev-parse --show-toplevel 2>/dev/null); then
+            _aw_title_label="${top:t}${phys#"$top"}"   # repo-name + subpath
+        else
+            _aw_title_label="${PWD/#$HOME/~}"
+        fi
+    fi
+    _aw_set_title "$_aw_title_label"
+}
+_aw_title_preexec() { _aw_set_title "${${(z)1}[1]:t} | ${PWD:t}" }
+add-zsh-hook precmd  _aw_title_precmd
+add-zsh-hook preexec _aw_title_preexec
+# ----------------------------------------------------------------------------
+
 # Directory jumping (zoxide - same 'z' command)
 if command -v zoxide >/dev/null 2>&1; then
     _zoxide_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zoxide_init.zsh"
