@@ -112,8 +112,29 @@ zellij() {
 
 # Obsidian vault — Claude Code in Zellij
 work-tasks() {
+    local work_tasks_dir="$HOME/Library/CloudStorage/GoogleDrive-goings@ionq.co/My Drive/work-tasks"
+
     [[ -n "$ZELLIJ" ]] && zellij action rename-tab "work-tasks"
-    (cd "/Users/goings/Library/CloudStorage/GoogleDrive-goings@ionq.co/My Drive/work-tasks" && claude --dangerously-skip-permissions)
+    (
+        _raise_nofile_limit
+        if ! _claude_logged_in; then
+            printf '%s\n' "Claude Code is logged out. Run: claude auth login"
+            return 1
+        fi
+        if ! command ls -A "$work_tasks_dir" >/dev/null 2>&1; then
+            printf '%s\n' "Cannot read work-tasks folder: $work_tasks_dir"
+            printf '%s\n' "Check Google Drive sync and Terminal/iTerm Full Disk Access."
+            return 1
+        fi
+        cd "$work_tasks_dir" && claude --dangerously-skip-permissions
+    )
+    [[ -n "$ZELLIJ" ]] && zellij action undo-rename-tab
+}
+
+# Obsidian vault — Codex (mirror of work-tasks). Model/reasoning come from ~/.codex/config.toml.
+work-tasks-codex() {
+    [[ -n "$ZELLIJ" ]] && zellij action rename-tab "work-tasks-codex"
+    (cd "/Users/goings/Library/CloudStorage/GoogleDrive-goings@ionq.co/My Drive/work-tasks" && _raise_nofile_limit && codex --dangerously-bypass-approvals-and-sandbox "$@")
     [[ -n "$ZELLIJ" ]] && zellij action undo-rename-tab
 }
 
