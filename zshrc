@@ -13,6 +13,25 @@ autoload -Uz add-zsh-hook is-at-least compinit bashcompinit 2>/dev/null
 setopt nonomatch
 stty erase '^?'
 
+_raise_nofile_limit() {
+    local limit
+    limit="$(ulimit -n 2>/dev/null)" || return 0
+    [[ "$limit" == "unlimited" ]] && return 0
+    [[ "$limit" == <-> ]] || return 0
+
+    if (( limit < 65536 )); then
+        ulimit -n 65536 2>/dev/null || ulimit -n 8192 2>/dev/null || true
+    fi
+}
+
+# Raise low default open-file limits for recursive workspace tools.
+_raise_nofile_limit
+
+_claude_logged_in() {
+    command -v claude >/dev/null 2>&1 || return 1
+    claude auth status 2>/dev/null | command grep -q '"loggedIn": true'
+}
+
 # History configuration
 HISTFILE="${ZDOTDIR:-$HOME}/.zsh_history"
 HISTSIZE=50000
