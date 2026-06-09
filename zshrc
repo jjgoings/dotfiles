@@ -278,6 +278,11 @@ codex() {
         _nvm_load || return $?
     fi
 
+    if [[ -x "$HOME/.local/bin/codex-mcp-refresh" ]]; then
+        "$HOME/.local/bin/codex-mcp-refresh" --quiet \
+            || print -ru2 -- "codex: MCP credential refresh failed; continuing with existing credentials"
+    fi
+
     command codex "$@"
 }
 
