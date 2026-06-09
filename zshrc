@@ -281,13 +281,49 @@ codex() {
     command codex "$@"
 }
 
-# Auto-attach to zellij only on machines that opt in via ~/.local_zshrc
+# Auto-attach to zellij only on machines that opt in via ~/.local_zshrc.
+# Hardened: a wedged zellij server puts the tty in raw mode and swallows Ctrl-C,
+# so a blind `attach` can lock you out of the window entirely. Two guards:
+#   1) reap "zombie" servers (live process whose session reports EXITED — the
+#      deadlock signature) BEFORE attaching, so they can't poison a new attach;
+#      this also self-heals a frozen window: just open a new one.
+#   2) a cooked-mode grace window before attach where Ctrl-C / any key still work.
+# Deliberately does NOT wrap the live client in `timeout` (that kills healthy
+# long-lived sessions).
+ZELLIJ_ATTACH_GRACE="${ZELLIJ_ATTACH_GRACE:-1.5}"   # seconds; set 0 to disable
+
+_zellij_reap_zombies() {
+    local exited pid sess
+    exited="$(command zellij list-sessions --no-formatting 2>/dev/null | awk '/EXITED/{print $1}')" || return 0
+    [[ -n "$exited" ]] || return 0
+    for pid in ${(f)"$(pgrep -f 'zellij --server' 2>/dev/null)"}; do
+        sess="$(ps -o command= -p "$pid" 2>/dev/null | sed -E 's#.*/##')"
+        [[ -n "$sess" ]] || continue
+        if print -r -- "$exited" | grep -qx -- "$sess"; then
+            kill -9 "$pid" 2>/dev/null \
+                && print -ru2 -- "zellij: reaped deadlocked server '$sess' (pid $pid)"
+        fi
+    done
+}
+
+_zellij_autostart() {
+    _zellij_reap_zombies
+    [[ "$PWD" == "/" ]] && builtin cd "$HOME"
+    if (( ZELLIJ_ATTACH_GRACE > 0 )); then
+        print -n -- "zellij in ${ZELLIJ_ATTACH_GRACE}s — press any key for a plain shell… "
+        if read -t "$ZELLIJ_ATTACH_GRACE" -k 1 -s 2>/dev/null; then
+            print -r -- $'\r\033[Kzellij: skipped → plain shell.'
+            return 0
+        fi
+        print -n -- $'\r\033[K'
+    fi
+    zellij attach -c   # the wrapper fn (preserves Termius handling)
+}
+
 if [[ "${ENABLE_AUTO_ZELLIJ:-0}" == "1" ]] && command -v zellij &>/dev/null \
     && [[ -z "$ZELLIJ" ]] && [[ -o interactive ]] \
     && [[ -t 0 ]] && [[ -t 1 ]] && [[ "${TERM:-}" != "dumb" ]] \
     && [[ "$TERM_PROGRAM" != "vscode" ]] && [[ -z "$INSIDE_EMACS" ]]; then
-    # Don't wrap the client in `timeout`: it kills a healthy attached session.
-    [[ "$PWD" == "/" ]] && builtin cd "$HOME"
-    zellij attach -c
+    _zellij_autostart
     ENABLE_AUTO_ZELLIJ=0  # don't re-attach after detach
 fi
