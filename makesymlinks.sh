@@ -310,6 +310,7 @@ create_codex_config() {
 
     if [[ -e "$target" || -L "$target" ]]; then
         log_info "Keeping existing ~/.codex/config.toml"
+        backup_target "$target" ".codex/config.toml"
         merge_codex_config "$template" "$target"
         return
     fi
@@ -324,7 +325,7 @@ create_codex_config() {
 }
 
 create_local_files() {
-    (( CREATE_LOCAL_FILES )) || return
+    (( CREATE_LOCAL_FILES )) || return 0
 
     create_private_file
     create_local_zshrc
@@ -352,7 +353,7 @@ verify_links() {
             log_info "Verified $target_rel"
         else
             log_error "Verification failed for $target_rel"
-            ((failures++))
+            failures=$((failures + 1))
         fi
     done
 

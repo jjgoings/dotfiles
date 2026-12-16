@@ -282,3 +282,5 @@ dmypy.json
 id_rsa
 id_dsa
 *.pub
+
+**/.claude/settings.local.json

@@ -18,7 +18,7 @@
 " 01. General                                                                "
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 set nocompatible         " get rid of Vi compatibility mode. SET FIRST!
-set paste                " always use paste mode
+set nopaste
 
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " 02. Events                                                                 "
@@ -168,7 +168,7 @@ endif
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
 " Prettify JSON files making them easier to read
-command PrettyJSON %!python -m json.tool
+command PrettyJSON %!python3 -m json.tool
 
 " Key mappings
 nnoremap <leader>w :w<CR>
@@ -298,9 +298,11 @@ let g:airline#extensions#hunks#enabled = 0        " Remove +0 ~3 -0
 let g:airline#extensions#branch#enabled = 1
 let g:airline#extensions#gitgutter#enabled = 0    " Remove git indicators
 
-let g:airline_section_a = airline#section#create(['mode'])
-let g:airline_section_b = airline#section#create(['branch'])
-let g:airline_section_c = airline#section#create(['readonly', 'filename'])
+if !empty(globpath(&runtimepath, 'autoload/airline/section.vim'))
+    let g:airline_section_a = airline#section#create(['mode'])
+    let g:airline_section_b = airline#section#create(['branch'])
+    let g:airline_section_c = airline#section#create(['readonly', 'filename'])
+endif
 let g:airline_section_x = ''
 let g:airline_section_y = ''
 let g:airline_section_z = '%p%% L:%l C:%c'

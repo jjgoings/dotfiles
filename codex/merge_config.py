@@ -25,7 +25,7 @@ def merge_dicts(template: dict, local: dict) -> dict:
             if isinstance(template_value, Mapping) and isinstance(local_value, Mapping):
                 merged[key] = merge_dicts(dict(template_value), dict(local_value))
             else:
-                merged[key] = template_value
+                merged[key] = local_value
         else:
             merged[key] = template_value
 
@@ -91,7 +91,10 @@ def main(argv: list[str]) -> int:
     local = load_toml(target_path)
     merged = merge_dicts(template, local)
 
-    target_path.write_text(dump_toml(merged), encoding="utf-8")
+    temporary_path = target_path.with_suffix(".toml.tmp")
+    temporary_path.write_text(dump_toml(merged), encoding="utf-8")
+    temporary_path.chmod(0o600)
+    temporary_path.replace(target_path)
     return 0
 
 

@@ -11,7 +11,8 @@ autoload -Uz add-zsh-hook is-at-least compinit bashcompinit 2>/dev/null
 
 # Shell options
 setopt nonomatch
-stty erase '^?'
+[[ -t 0 ]] && stty erase '^?'
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
 
 _raise_nofile_limit() {
     local limit
@@ -60,7 +61,9 @@ fi
 
 # FZF configuration (colors match theme)
 # Force Node.js to prefer IPv4 (Pi has no working IPv6 egress)
-export NODE_OPTIONS="--dns-result-order=ipv4first"
+if [[ "${NODE_PREFER_IPV4:-0}" == "1" ]]; then
+    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--dns-result-order=ipv4first"
+fi
 
 # Suppress benign MPI/OFI atomics warnings
 export MPIR_CVAR_CH4_OFI_ENABLE_ATOMICS=0
@@ -126,7 +129,7 @@ work-tasks() {
             printf '%s\n' "Check Google Drive sync and Terminal/iTerm Full Disk Access."
             return 1
         fi
-        cd "$work_tasks_dir" && claude --dangerously-skip-permissions
+        cd "$work_tasks_dir" && claude "$@"
     )
     [[ -n "$ZELLIJ" ]] && zellij action undo-rename-tab
 }
@@ -134,7 +137,7 @@ work-tasks() {
 # Obsidian vault — Codex (mirror of work-tasks). Model/reasoning come from ~/.codex/config.toml.
 work-tasks-codex() {
     [[ -n "$ZELLIJ" ]] && zellij action rename-tab "work-tasks-codex"
-    (cd "/Users/goings/Library/CloudStorage/GoogleDrive-goings@ionq.co/My Drive/work-tasks" && _raise_nofile_limit && codex --dangerously-bypass-approvals-and-sandbox "$@")
+    (cd "${WORK_TASKS_DIR:-$HOME/Library/CloudStorage/GoogleDrive-goings@ionq.co/My Drive/work-tasks}" && _raise_nofile_limit && codex "$@")
     [[ -n "$ZELLIJ" ]] && zellij action undo-rename-tab
 }
 
@@ -142,7 +145,11 @@ work-tasks-codex() {
 command -v bat >/dev/null 2>&1 && alias cat='bat'
 command -v fd >/dev/null 2>&1 && alias find='fd'
 
-alias ls='ls --color=auto -Gh'
+if [[ "$OSTYPE" == darwin* ]]; then
+    alias ls='ls -Gh'
+else
+    alias ls='ls --color=auto -h'
+fi
 alias ll='ls -la'
 command -v eza >/dev/null 2>&1 && alias lt='eza --tree --color=auto'
 
@@ -179,7 +186,7 @@ if command -v starship >/dev/null 2>&1; then
     if [[ ! -f "$_starship_cache" ]]; then
         starship init zsh > "$_starship_cache"
         # Patch for old zsh that doesn't support [[ -v var ]] (harmless on new zsh)
-        sed -i 's/\[\[ -v \([^ ]*\) \]\]/(( ${+\1} ))/g' "$_starship_cache" 2>/dev/null
+        sed -i.bak 's/\[\[ -v \([^ ]*\) \]\]/(( ${+\1} ))/g' "$_starship_cache" 2>/dev/null
     fi
     source "$_starship_cache"
 fi
@@ -215,7 +222,7 @@ if command -v zoxide >/dev/null 2>&1; then
     if [[ ! -f "$_zoxide_cache" ]]; then
         zoxide init zsh --cmd z > "$_zoxide_cache"
         # Patch for old zsh (harmless on new zsh)
-        sed -i 's/\[\[ -v \([^ ]*\) \]\]/(( ${+\1} ))/g' "$_zoxide_cache" 2>/dev/null
+        sed -i.bak 's/\[\[ -v \([^ ]*\) \]\]/(( ${+\1} ))/g' "$_zoxide_cache" 2>/dev/null
     fi
     source "$_zoxide_cache"
 fi

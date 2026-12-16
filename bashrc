@@ -51,7 +51,11 @@ fi
 # 02. Aliases                                                                #
 ##############################################################################
 # Modern CLI aliases (only if tools are installed)
-alias ls='ls --color=auto -Gh'
+if [[ "$OSTYPE" == darwin* ]]; then
+    alias ls='ls -Gh'
+else
+    alias ls='ls --color=auto -h'
+fi
 alias ll='ls -la'
 command -v eza >/dev/null 2>&1 && alias lt='eza --tree --color=auto'
 
